@@ -1,0 +1,51 @@
+name: pymc-jax
+channels:
+  - conda-forge
+dependencies:
+  # Core Python runtime
+  - python=3.11
+  - pip
+
+  # Bayesian modeling / MCMC
+  # Keep these pinned because the PyMC + NumPyro + JAX stack is sensitive to version combinations.
+  - pymc=5.27.1
+  - numpyro=0.20.0
+  - jax=0.7.2
+  - jaxlib=0.7.2
+  - arviz>=0.23,<1
+
+  # Scientific Python stack
+  - numpy>=2.0,<3
+  - pandas>=3.0,<4
+  - scipy>=1.16,<2
+  - scikit-learn>=1.7,<2
+  - statsmodels>=0.14,<0.15
+  - xarray>=2025.1,<2027.0
+
+  # Visualization
+  - matplotlib-base>=3.10,<4
+  - seaborn>=0.13,<1
+
+  # Jupyter / notebook execution
+  - jupyterlab>=4,<5
+  - ipykernel>=6.25,<8
+  - nbconvert-core>=7,<8
+  - nbformat>=5.9,<6
+  - ipywidgets>=8.1,<9
+
+  # Optional utilities used in the exported environment
+  - tqdm>=4.66,<5
+  - requests>=2.31,<3
+  - pyyaml>=6,<7
+  - kaggle>=1.6,<2
+  - python-graphviz>=0.20,<1
+
+  # Test / formatting tools for GitHub workflow
+  - pytest>=8,<10
+
+  # Packages installed from PyPI in the checked environment
+  - pip:
+      - black>=25,<27
+      - flake8>=7,<8
+      - flake8-pyproject>=1.2,<2
+      - nbqa>=1.8,<2
