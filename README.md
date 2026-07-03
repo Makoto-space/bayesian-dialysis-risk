@@ -342,7 +342,7 @@ bayesian-dialysis-risk/
 ├── pyproject.toml        # pip package metadata, optional dependencies, and tool settings
 ├── environment.yml       # Conda environment definition
 ├── LICENSE
-├── README.en.md
+├── README.md
 └── README.ja.md
 ```
 
