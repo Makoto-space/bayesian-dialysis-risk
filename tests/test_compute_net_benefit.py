@@ -22,7 +22,8 @@ def test_compute_net_benefit_basic_case():
 
 
 def test_compute_net_benefit_with_nonzero_positive_value():
-    """compute_net_benefit should return positive net benefit when TP outweighs FP penalty."""
+    """compute_net_benefit should return positive net benefit.
+    This applies when TP outweighs FP penalty."""
     y_true = np.array([1, 0, 1, 0, 1])
     y_prob = np.array([0.9, 0.2, 0.8, 0.1, 0.7])
     threshold = 0.5

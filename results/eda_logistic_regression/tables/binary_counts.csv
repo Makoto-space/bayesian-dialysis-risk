@@ -1,0 +1,9 @@
+variable,value,count
+Diabetes,0,1367
+Diabetes,1,937
+Hypertension,0,1156
+Hypertension,1,1148
+CKD_Status,0,1132
+CKD_Status,1,1172
+Dialysis_Needed,0,2273
+Dialysis_Needed,1,31

@@ -29,5 +29,4 @@ def format_repo_path(path: str | Path, root: str | Path | None = None) -> str:
     try:
         return str(path.relative_to(root))
     except ValueError:
-        return str(path)     
-   
+        return str(path)

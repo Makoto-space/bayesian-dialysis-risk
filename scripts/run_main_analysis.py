@@ -44,6 +44,7 @@ MCMC_SETTINGS = {
     "random_seed": 42,
 }
 
+
 def main(configs_arg: str, *, all_calibration_curves: bool = False) -> None:
     """
     Args:
@@ -51,7 +52,7 @@ def main(configs_arg: str, *, all_calibration_curves: bool = False) -> None:
     """
     file_path = "data/raw/kidney_disease_dataset.csv"
     prep = preprocess_pipeline(file_path)
-    all_configs = build_configs() # alpha_mu=-4.3
+    all_configs = build_configs()  # alpha_mu=-4.3
     all_config_names = [c["name"] for c in all_configs]
 
     # Restrict to configs listed in --configs
@@ -76,7 +77,6 @@ def main(configs_arg: str, *, all_calibration_curves: bool = False) -> None:
     ]:
         directory.mkdir(parents=True, exist_ok=True)
 
-
     print(f"[MAIN ANALYSIS] configs: {config_names}")
     print(f"[MAIN ANALYSIS] MCMC settings: {MCMC_SETTINGS}")
 
@@ -92,10 +92,12 @@ def main(configs_arg: str, *, all_calibration_curves: bool = False) -> None:
     )
 
     # 1. Trace plots → results/main_analysis/figures/
-    ra.plot_all_trace_plots(idatas, config_names,  figures_dir=MAIN_ANALYSIS_FIGURES_DIR)
+    ra.plot_all_trace_plots(idatas, config_names, figures_dir=MAIN_ANALYSIS_FIGURES_DIR)
 
     # 2. OR plots → results/main_analysis/figures/{config}_OR_mean_hdi.png
-    ra.plot_OR_mean_hdi(results_df, per_config=True,  figures_dir=MAIN_ANALYSIS_FIGURES_DIR)
+    ra.plot_OR_mean_hdi(
+        results_df, per_config=True, figures_dir=MAIN_ANALYSIS_FIGURES_DIR
+    )
 
     # 2b. Per-config performance table → results/main_analysis/tables/
     # {config}_performance_results.csv
@@ -107,7 +109,13 @@ def main(configs_arg: str, *, all_calibration_curves: bool = False) -> None:
             print(f"  Saved: {format_repo_path(out_path)}")
 
     # 3. Histograms, PPC, per-config summaries → results/main_analysis/
-    ra.run_load_analyses(prep, idatas, configs,  figures_dir=MAIN_ANALYSIS_FIGURES_DIR, tables_dir=MAIN_ANALYSIS_TABLES_DIR,)
+    ra.run_load_analyses(
+        prep,
+        idatas,
+        configs,
+        figures_dir=MAIN_ANALYSIS_FIGURES_DIR,
+        tables_dir=MAIN_ANALYSIS_TABLES_DIR,
+    )
 
     # 4. Posterior predictive evaluation (GFR curve, calibration, ROC/PR-AUC)
     df_raw = pd.read_csv(file_path)

@@ -9,9 +9,7 @@ def test_compute_roc_pr_auc_basic():
     y_true = np.array([0, 0, 1, 1])
     y_prob = np.array([0.1, 0.4, 0.35, 0.8])
 
-    roc_auc, pr_auc, fpr, tpr, precision, recall = compute_roc_pr_auc(
-        y_true, y_prob
-    )
+    roc_auc, pr_auc, fpr, tpr, precision, recall = compute_roc_pr_auc(y_true, y_prob)
 
     assert isinstance(roc_auc, float)
     assert isinstance(pr_auc, float)

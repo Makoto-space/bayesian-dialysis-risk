@@ -25,20 +25,18 @@ jobs:
       - name: Install dev tools (pytest, linters)
         shell: bash -l {0}
         run: |
-          pip install pytest black flake8 flake8-pyproject nbqa
+          pip install pytest black flake8 flake8-pyproject
 
       - name: Check formatting
         shell: bash -l {0}
         run: |
-          black scripts/ src/ tests/ --check
-          nbqa black notebooks/ --check
+          black --check scripts src tests
 
       - name: Lint
         shell: bash -l {0}
         run: |
-          flake8 scripts/ src/ tests/
-
+          flake8 scripts src tests
       - name: Run tests
         shell: bash -l {0}
         run: |
-          python -m pytest tests/
+          python -m pytest tests

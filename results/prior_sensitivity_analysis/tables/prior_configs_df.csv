@@ -1,0 +1,7 @@
+name,alpha_mu,alpha_sigma,prior_family,sigma_beta,shrinkage,df_t,tau_sigma
+normal_beta0.5_a1.0,-4.3,1.0,normal,0.5,False,,
+normal_beta0.3_a1.0,-4.3,1.0,normal,0.3,False,,
+studentt_df3_beta0.5_a1.0,-4.3,1.0,studentt,0.5,False,3.0,
+studentt_df3_beta0.3_a1.0,-4.3,1.0,studentt,0.3,False,3.0,
+shrink_tauHN0.5_a1.0,-4.3,1.0,normal,0.5,True,,0.5
+shrink_tauHN0.3_a1.0,-4.3,1.0,normal,0.3,True,,0.3

@@ -5,7 +5,7 @@ all figures and tables under ``results/prior_sensitivity_analysis``.
 
 MCMC settings: draws=1000, tune=1000, target_accept=0.9, chains=4, cores=4
 
-If the --load argument is provided, the script skips MCMC and loads existing traces 
+If the --load argument is provided, the script skips MCMC and loads existing traces
 from the specified directory (TRACES_DIR by default).
 If --load is not provided, the script runs MCMC and saves traces to TRACES_DIR.
 
@@ -14,7 +14,7 @@ Examples:
   python scripts/run_prior_sensitivity_analysis.py --load
   python scripts/run_prior_sensitivity_analysis.py --load
     results/prior_sensitivity_analysis/traces
-  """
+"""
 
 from __future__ import annotations
 from pathlib import Path
@@ -53,6 +53,7 @@ MCMC_SETTINGS = {
     "cores": 4,
     "random_seed": 42,
 }
+
 
 def main(load_from: str | None = None):
     """
@@ -129,7 +130,10 @@ def main(load_from: str | None = None):
     plot_all_trace_plots(idatas, config_names, figures_dir=FIGS_DIR)
     # OR_mean / HDI figure -> figures/
     plot_OR_mean_hdi(results_df, figures_dir=FIGS_DIR)
-    print("\n[DONE] MCMC, posterior analyses, prior predictive checks, trace plots, and OR figures are saved.")
+    print(
+        "\n[DONE] MCMC, posterior analyses, prior predictive checks, "
+        "trace plots, and OR figures are saved."
+    )
 
 
 if __name__ == "__main__":
@@ -140,15 +144,15 @@ if __name__ == "__main__":
         )
     )
     parser.add_argument(
-    "--load",
-    nargs="?",
-    const=str(TRACES_DIR),
-    default=None,
-    metavar="DIR",
-    help=(
-        "Directory of existing traces. If --load is provided without DIR, "
-        "the default TRACES_DIR is used. Skips MCMC when set."
-    ),
-)
+        "--load",
+        nargs="?",
+        const=str(TRACES_DIR),
+        default=None,
+        metavar="DIR",
+        help=(
+            "Directory of existing traces. If --load is provided without DIR, "
+            "the default TRACES_DIR is used. Skips MCMC when set."
+        ),
+    )
     args = parser.parse_args()
     main(load_from=args.load)

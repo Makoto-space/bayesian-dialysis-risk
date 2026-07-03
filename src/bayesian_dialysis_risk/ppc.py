@@ -144,9 +144,7 @@ def run_prior_predictive(
     if var_names is not None:
         missing_names = [n for n in var_names if n not in model.named_vars]
         if missing_names:
-            raise KeyError(
-                f"Missing prior_predictive variables: {missing_names}"
-            )
+            raise KeyError(f"Missing prior_predictive variables: {missing_names}")
 
     with model:
         idata_prior = pm.sample_prior_predictive(

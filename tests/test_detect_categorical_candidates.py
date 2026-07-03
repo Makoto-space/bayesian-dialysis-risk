@@ -44,7 +44,8 @@ def test_detects_object_category_string_and_bool_columns():
 
 
 def test_include_object_false_does_not_flag_high_cardinality_object():
-    """High-cardinality object columns should not be flagged when include_object=False."""
+    """High-cardinality object columns should not be flagged.
+    This holds when include_object=False."""
     df = pd.DataFrame(
         {
             "id_text": ["id1", "id2", "id3", "id4", "id5"],
@@ -64,7 +65,8 @@ def test_include_object_false_does_not_flag_high_cardinality_object():
 
 
 def test_include_bool_false_still_flags_bool_if_low_unique():
-    """Bool columns can still be flagged by low cardinality even when include_bool=False."""
+    """Bool columns can still be flagged by low cardinality.
+    This can happen even when include_bool=False."""
     df = pd.DataFrame({"bool_col": [True, False, True]})
 
     result = detect_categorical_candidates(
@@ -103,7 +105,9 @@ def test_preview_limit_controls_unique_values_preview_length():
         preview_limit=3,
     )
 
-    preview = result.loc[result["column"] == "category", "unique_values_preview"].iloc[0]
+    preview = result.loc[result["column"] == "category", "unique_values_preview"].iloc[
+        0
+    ]
     assert preview == ["A", "B", "C"]
 
 

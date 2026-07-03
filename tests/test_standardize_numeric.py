@@ -121,8 +121,9 @@ def test_standardize_numeric_fit_false_with_unfitted_scaler_raises():
         standardize_numeric(df, scaler=scaler, fit=False)
 
 
-def test_standardize_numeric_no_standardized_columns_returns_original_scaler_and_empty_cols():
-    """If all numeric columns are excluded, no standardization should be applied."""
+def test_standardize_numeric_all_excluded_returns_unchanged():
+    """If all numeric columns are excluded, no standardization should be applied.
+    The original scaler and an empty column list should be returned."""
     df = pd.DataFrame({"target": [0, 1, 0, 1]})
     scaler = StandardScaler()
 

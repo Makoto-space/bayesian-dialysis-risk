@@ -125,7 +125,7 @@ def run_load_analyses(
 
         summ = az.summary(idata, var_names=["alpha", "beta"], hdi_prob=0.95)
         summ.to_csv(os.path.join(tables_dir, f"{name}_summary.csv"))
-        
+
         figures_repo_dir = format_repo_path(figures_dir)
         tables_repo_dir = format_repo_path(tables_dir)
 
@@ -276,7 +276,10 @@ def run_prior_predictive_checks(
         fig.savefig(out_path, dpi=dpi, bbox_inches="tight")
         plt.close(fig)
         print(f"  Saved: {format_repo_path(out_path)}")
-    print(f"  Prior predictive checks done: {format_repo_path(figures_dir)}/*_prior_predictive.png")
+    print(
+        f"  Prior predictive checks done: {format_repo_path(figures_dir)}"
+        "/*_prior_predictive.png"
+    )
 
 
 def plot_all_trace_plots(

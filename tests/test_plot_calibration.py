@@ -38,7 +38,8 @@ def test_plot_calibration_uses_custom_title():
 
 
 def test_plot_calibration_raises_for_length_mismatch():
-    """plot_calibration should raise ValueError when y_true and y_prob lengths differ."""
+    """plot_calibration should raise ValueError when lengths differ.
+    y_true and y_prob must have the same length."""
     y_true = np.array([0, 1, 0])
     y_prob = np.array([0.2, 0.8])
 

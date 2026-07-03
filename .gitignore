@@ -155,13 +155,12 @@ marimo/_static/
 marimo/_lsp/
 __marimo__/
 
-# Outputs
-results/
-outputs/
-
 # Data
-data/raw/
-data/processed/
+data/raw/*
+!data/raw/.gitkeep
+
+data/processed/*
+!data/processed/.gitkeep
 
 # Windows Zone.Identifier (Download source metadata)
 *:Zone.Identifier
