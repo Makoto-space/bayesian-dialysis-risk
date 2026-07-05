@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Miniforge
+        uses: conda-incubator/setup-miniconda@v3
+        with:
+          miniforge-version: latest
+          environment-file: environment.yml
+          activate-environment: pymc-jax
+          auto-activate-base: false
+
+      # Dev tools are not listed in environment.yml; install only what CI needs via pip.
+      # Avoid `pip install -e ".[dev]"` here so we do not re-resolve pymc et al. on top of conda.
+      - name: Install dev tools (pytest, linters)
+        shell: bash -l {0}
+        run: |
+          pip install pytest black flake8 flake8-pyproject
+
+      - name: Check formatting
+        shell: bash -l {0}
+        run: |
+          black --check scripts src tests
+
+      - name: Lint
+        shell: bash -l {0}
+        run: |
+          flake8 scripts src tests
+      - name: Run tests
+        shell: bash -l {0}
+        run: |
+          python -m pytest tests
