@@ -314,6 +314,8 @@ bayesian-dialysis-risk/
 │   ├── ckd-bayesian-analysis-report.en.pdf
 │   ├── ckd-bayesian-analysis-report.ja.md
 │   └── ckd-bayesian-analysis-report.ja.pdf
+├── docs/                 # 静的プロジェクトサイト（GitHub Pages）
+│   └── index.html        # プロジェクト概要・解析結果の表示
 ├── results/              # 出力結果
 │   ├── eda_logistic_regression/  # EDA・頻度論ロジスティック（01_eda / 02_logistic）
 │   │   ├── figures/

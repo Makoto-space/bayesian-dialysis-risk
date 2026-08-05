@@ -161,7 +161,3 @@ The analysis dataset was loaded, and MCMC sampling was performed using PyMC, Num
 # Overall Conclusion
 
 The MCMC Bayesian logistic regression model developed in this study showed favorable performance for predicting dialysis events from the perspectives of sampling quality, model fit, discrimination, calibration, and clinical decision-making utility. GFR was identified as the strongest predictor of dialysis events, and lower GFR was associated with a marked increase in dialysis transition risk.
-
-# Contact
-
-For requests related to medical data statistical analysis, Bayesian inference, predictive model development, report writing, or research support, please use the contact information listed in the author profile.

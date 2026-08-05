@@ -311,6 +311,8 @@ bayesian-dialysis-risk/
 │   ├── ckd-bayesian-analysis-report.en.pdf
 │   ├── ckd-bayesian-analysis-report.ja.md
 │   └── ckd-bayesian-analysis-report.ja.pdf
+├── docs/                 # Static project site (GitHub Pages)
+│   └── index.html        # Project overview and analysis results
 ├── results/              # Output results
 │   ├── eda_logistic_regression/  # EDA and frequentist logistic regression (01_eda / 02_logistic)
 │   │   ├── figures/

@@ -1,0 +1,1397 @@
+    <!DOCTYPE html>
+    <html lang="ja">
+    <head>
+      <meta charset="UTF-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+      <title>Bayesian Dialysis Risk Analysis | Makoto Komori</title>
+
+      <meta
+        name="description"
+        content="希少イベントを対象としたベイズロジスティック回帰による透析移行リスク解析。事前感度分析、MCMC診断、事後予測チェック、Calibrationを掲載。"
+      >
+      <meta name="author" content="Makoto Komori">
+
+      <style>
+        :root {
+          color-scheme: light;
+          --ink: #122033;
+          --muted: #5c687a;
+          --surface: #f5f8fc;
+          --surface-strong: #eaf1f8;
+          --line: #d8e0ea;
+          --primary: #155eef;
+          --primary-dark: #0c46b8;
+          --teal: #087f79;
+          --teal-soft: #e3f7f4;
+          --navy: #0f2d52;
+          --warning: #8c4b11;
+          --warning-bg: #fff8e8;
+          --shadow: 0 18px 48px rgba(24, 39, 75, 0.10);
+          --radius: 18px;
+          --max: 1160px;
+        }
+
+        * {
+          box-sizing: border-box;
+        }
+
+        html {
+          scroll-behavior: smooth;
+        }
+
+        body {
+          margin: 0;
+          color: var(--ink);
+          background: #ffffff;
+          font-family:
+            -apple-system,
+            BlinkMacSystemFont,
+            "Segoe UI",
+            "Noto Sans JP",
+            "Yu Gothic",
+            sans-serif;
+          line-height: 1.75;
+        }
+
+        body.dialog-open {
+          overflow: hidden;
+        }
+
+        a {
+          color: var(--primary);
+        }
+
+        img {
+          max-width: 100%;
+          height: auto;
+        }
+
+        button,
+        a {
+          -webkit-tap-highlight-color: transparent;
+        }
+
+        .container {
+          width: min(calc(100% - 40px), var(--max));
+          margin-inline: auto;
+        }
+
+        .site-header {
+          position: sticky;
+          top: 0;
+          z-index: 30;
+          border-bottom: 1px solid rgba(216, 224, 234, 0.9);
+          background: rgba(255, 255, 255, 0.94);
+          backdrop-filter: blur(14px);
+        }
+
+        .nav {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 24px;
+          min-height: 68px;
+        }
+
+        .brand {
+          color: var(--ink);
+          font-weight: 850;
+          text-decoration: none;
+          letter-spacing: -0.01em;
+        }
+
+        .nav-links {
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: flex-end;
+          gap: 18px;
+          margin: 0;
+          padding: 0;
+          list-style: none;
+        }
+
+        .nav-links a {
+          color: var(--muted);
+          font-size: 0.92rem;
+          font-weight: 700;
+          text-decoration: none;
+        }
+
+        .nav-links a:hover {
+          color: var(--primary);
+        }
+
+        .hero {
+          position: relative;
+          overflow: hidden;
+          padding: 96px 0 84px;
+          background:
+            radial-gradient(circle at 85% 16%, #dff5f2 0, transparent 31%),
+            radial-gradient(circle at 12% 18%, #e5efff 0, transparent 34%),
+            linear-gradient(180deg, #fbfdff 0%, #ffffff 100%);
+        }
+
+        .hero::after {
+          position: absolute;
+          right: -120px;
+          bottom: -170px;
+          width: 420px;
+          height: 420px;
+          border: 1px solid rgba(21, 94, 239, 0.13);
+          border-radius: 50%;
+          content: "";
+        }
+
+        .eyebrow {
+          margin: 0 0 12px;
+          color: var(--teal);
+          font-size: 0.8rem;
+          font-weight: 850;
+          letter-spacing: 0.13em;
+          text-transform: uppercase;
+        }
+
+        .hero h1 {
+          max-width: 980px;
+          margin: 0;
+          font-size: clamp(2.45rem, 6vw, 4.9rem);
+          line-height: 1.07;
+          letter-spacing: -0.045em;
+        }
+
+        .hero-lead {
+          max-width: 850px;
+          margin: 24px 0 0;
+          color: var(--muted);
+          font-size: 1.08rem;
+        }
+
+        .tag-row {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 9px;
+          margin-top: 24px;
+        }
+
+        .tag {
+          padding: 7px 11px;
+          border: 1px solid var(--line);
+          border-radius: 999px;
+          background: rgba(255, 255, 255, 0.84);
+          color: #344054;
+          font-size: 0.87rem;
+          font-weight: 700;
+        }
+
+        .actions {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 12px;
+          margin-top: 32px;
+        }
+
+        .button {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          min-height: 46px;
+          padding: 10px 18px;
+          border: 1px solid transparent;
+          border-radius: 10px;
+          background: var(--primary);
+          color: #ffffff;
+          font-weight: 800;
+          text-decoration: none;
+          transition:
+            transform 0.16s ease,
+            background 0.16s ease,
+            border-color 0.16s ease;
+        }
+
+        .button:hover {
+          transform: translateY(-1px);
+          background: var(--primary-dark);
+        }
+
+        .button-secondary {
+          border-color: var(--line);
+          background: #ffffff;
+          color: var(--ink);
+        }
+
+        .button-secondary:hover {
+          border-color: #aeb9c9;
+          background: var(--surface);
+        }
+
+        section {
+          padding: 78px 0;
+        }
+
+        section.alt {
+          background: var(--surface);
+        }
+
+        .section-heading {
+          max-width: 820px;
+          margin-bottom: 34px;
+        }
+
+        .section-heading h2 {
+          margin: 0;
+          font-size: clamp(1.9rem, 4vw, 2.75rem);
+          line-height: 1.22;
+          letter-spacing: -0.03em;
+        }
+
+        .section-heading p:not(.eyebrow) {
+          margin: 14px 0 0;
+          color: var(--muted);
+        }
+
+        .grid {
+          display: grid;
+          gap: 22px;
+        }
+
+        .grid-2 {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .grid-3 {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+
+        .card {
+          padding: 26px;
+          border: 1px solid var(--line);
+          border-radius: var(--radius);
+          background: #ffffff;
+          box-shadow: var(--shadow);
+        }
+
+        .card h3 {
+          margin: 0;
+          font-size: 1.17rem;
+          line-height: 1.42;
+        }
+
+        .card p {
+          margin: 11px 0 0;
+          color: var(--muted);
+        }
+
+        .metric {
+          display: flex;
+          min-height: 100%;
+          flex-direction: column;
+        }
+
+        .metric-value {
+          margin: 0;
+          color: var(--navy);
+          font-size: clamp(2rem, 5vw, 3rem);
+          font-weight: 900;
+          line-height: 1.1;
+          letter-spacing: -0.04em;
+        }
+
+        .metric-label {
+          margin: 10px 0 0;
+          color: var(--ink);
+          font-weight: 800;
+        }
+
+        .metric-note {
+          margin: 8px 0 0;
+          color: var(--muted);
+          font-size: 0.92rem;
+        }
+
+        .overview-list {
+          display: grid;
+          gap: 12px;
+          margin: 0;
+          padding: 0;
+          list-style: none;
+        }
+
+        .overview-list li {
+          padding: 15px 16px;
+          border: 1px solid var(--line);
+          border-radius: 11px;
+          background: #ffffff;
+        }
+
+        .overview-list strong {
+          display: block;
+          margin-bottom: 3px;
+        }
+
+        .workflow {
+          display: grid;
+          grid-template-columns: repeat(5, minmax(0, 1fr));
+          gap: 13px;
+          margin: 0;
+          padding: 0;
+          list-style: none;
+        }
+
+        .workflow li {
+          position: relative;
+          padding: 20px 16px;
+          border: 1px solid var(--line);
+          border-radius: 14px;
+          background: #ffffff;
+        }
+
+        .workflow-number {
+          display: inline-grid;
+          place-items: center;
+          width: 34px;
+          height: 34px;
+          margin-bottom: 13px;
+          border-radius: 10px;
+          background: var(--teal-soft);
+          color: var(--teal);
+          font-weight: 900;
+        }
+
+        .workflow strong {
+          display: block;
+          line-height: 1.45;
+        }
+
+        .workflow span:last-child {
+          display: block;
+          margin-top: 8px;
+          color: var(--muted);
+          font-size: 0.9rem;
+        }
+
+        .results-grid {
+          display: grid;
+          gap: 28px;
+        }
+
+        .result-card {
+          padding: 28px;
+          border: 1px solid var(--line);
+          border-radius: var(--radius);
+          background: #ffffff;
+          box-shadow: var(--shadow);
+        }
+
+        .result-heading {
+          display: grid;
+          grid-template-columns: 48px 1fr;
+          gap: 16px;
+          align-items: start;
+          margin-bottom: 20px;
+        }
+
+        .result-number {
+          display: grid;
+          place-items: center;
+          width: 48px;
+          height: 48px;
+          border-radius: 13px;
+          background: var(--teal-soft);
+          color: var(--teal);
+          font-weight: 900;
+        }
+
+        .result-kicker {
+          margin: 0;
+          color: var(--teal);
+          font-size: 0.75rem;
+          font-weight: 850;
+          letter-spacing: 0.11em;
+          text-transform: uppercase;
+        }
+
+        .result-heading h3 {
+          margin: 1px 0 0;
+          font-size: clamp(1.35rem, 3vw, 1.85rem);
+          line-height: 1.3;
+        }
+
+        .result-subtitle {
+          margin: 4px 0 0;
+          color: var(--muted);
+        }
+
+        .figure-button {
+          position: relative;
+          display: block;
+          width: 100%;
+          padding: 0;
+          overflow: hidden;
+          border: 1px solid var(--line);
+          border-radius: 13px;
+          background: #ffffff;
+          cursor: zoom-in;
+        }
+
+        .figure-button img {
+          display: block;
+          width: 100%;
+          max-height: 720px;
+          object-fit: contain;
+          background: #ffffff;
+        }
+
+        .zoom-label {
+          position: absolute;
+          right: 12px;
+          bottom: 12px;
+          padding: 6px 10px;
+          border-radius: 999px;
+          background: rgba(15, 45, 82, 0.88);
+          color: #ffffff;
+          font-size: 0.78rem;
+          font-weight: 800;
+          opacity: 0;
+          transition: opacity 0.16s ease;
+        }
+
+        .figure-button:hover .zoom-label,
+        .figure-button:focus-visible .zoom-label {
+          opacity: 1;
+        }
+
+        .result-description {
+          max-width: 900px;
+          margin: 20px 0 0;
+          color: var(--muted);
+        }
+
+        .source-link {
+          display: inline-block;
+          margin-top: 13px;
+          font-weight: 800;
+          text-decoration: none;
+        }
+
+        .source-link:hover {
+          text-decoration: underline;
+        }
+
+        .report-panel {
+          display: grid;
+          grid-template-columns: minmax(0, 1.25fr) minmax(280px, 0.75fr);
+          gap: 28px;
+          align-items: center;
+          padding: 32px;
+          border: 1px solid var(--line);
+          border-radius: var(--radius);
+          background:
+            radial-gradient(circle at 92% 12%, #e3f7f4 0, transparent 34%),
+            #ffffff;
+          box-shadow: var(--shadow);
+        }
+
+        .report-panel h3 {
+          margin: 0;
+          font-size: clamp(1.45rem, 3vw, 2rem);
+          line-height: 1.35;
+        }
+
+        .report-panel p {
+          margin: 12px 0 0;
+          color: var(--muted);
+        }
+
+        .report-meta {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 9px;
+          margin-top: 18px;
+        }
+
+        .report-meta span {
+          padding: 6px 10px;
+          border: 1px solid var(--line);
+          border-radius: 999px;
+          background: var(--surface);
+          color: #344054;
+          font-size: 0.84rem;
+          font-weight: 750;
+        }
+
+        .report-actions {
+          display: grid;
+          gap: 11px;
+        }
+
+        .report-actions .button {
+          width: 100%;
+        }
+
+        .tech-list {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 10px;
+          margin: 0;
+          padding: 0;
+          list-style: none;
+        }
+
+        .tech-list li {
+          padding: 9px 13px;
+          border: 1px solid var(--line);
+          border-radius: 999px;
+          background: #ffffff;
+          font-weight: 750;
+        }
+
+        .notice {
+          padding: 22px;
+          border: 1px solid #f0d29b;
+          border-radius: 14px;
+          background: var(--warning-bg);
+          color: #663d12;
+        }
+
+        .notice h3 {
+          margin: 0;
+          color: var(--warning);
+        }
+
+        .notice p {
+          margin: 10px 0 0;
+        }
+
+        .contact-panel {
+          display: grid;
+          grid-template-columns: 1fr auto;
+          gap: 26px;
+          align-items: center;
+          padding: 34px;
+          border-radius: var(--radius);
+          background: var(--navy);
+          color: #ffffff;
+        }
+
+        .contact-panel h2 {
+          margin: 0;
+          font-size: clamp(1.8rem, 4vw, 2.45rem);
+        }
+
+        .contact-panel p {
+          margin: 11px 0 0;
+          color: #d8e5fb;
+        }
+
+        .contact-links {
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: flex-end;
+          gap: 10px;
+        }
+
+        .contact-links .button-secondary {
+          border-color: rgba(255, 255, 255, 0.32);
+          background: transparent;
+          color: #ffffff;
+        }
+
+        .contact-links .button-secondary:hover {
+          background: rgba(255, 255, 255, 0.10);
+        }
+
+        footer {
+          padding: 30px 0 44px;
+          color: var(--muted);
+          font-size: 0.9rem;
+          text-align: center;
+        }
+
+        dialog {
+          width: min(96vw, 1500px);
+          max-width: none;
+          max-height: 94vh;
+          padding: 0;
+          overflow: hidden;
+          border: 0;
+          border-radius: 16px;
+          background: #ffffff;
+          box-shadow: 0 28px 80px rgba(10, 20, 40, 0.35);
+        }
+
+        dialog::backdrop {
+          background: rgba(8, 18, 34, 0.82);
+          backdrop-filter: blur(4px);
+        }
+
+        .dialog-shell {
+          display: grid;
+          max-height: 94vh;
+          grid-template-rows: auto 1fr;
+        }
+
+        .dialog-toolbar {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 18px;
+          padding: 12px 14px;
+          border-bottom: 1px solid var(--line);
+        }
+
+        .dialog-toolbar span {
+          color: var(--muted);
+          font-size: 0.9rem;
+          font-weight: 700;
+        }
+
+        .dialog-close {
+          min-width: 42px;
+          min-height: 38px;
+          border: 1px solid var(--line);
+          border-radius: 9px;
+          background: #ffffff;
+          color: var(--ink);
+          cursor: pointer;
+          font-size: 1.1rem;
+          font-weight: 900;
+        }
+
+        .dialog-image-wrap {
+          padding: 14px;
+          overflow: auto;
+          background: var(--surface);
+        }
+
+        .dialog-image-wrap img {
+          display: block;
+          width: auto;
+          max-width: none;
+          min-width: 100%;
+          height: auto;
+          margin: 0 auto;
+          background: #ffffff;
+        }
+
+        @media (max-width: 940px) {
+          .grid-3 {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+
+          .workflow {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+
+          .contact-panel,
+          .report-panel {
+            grid-template-columns: 1fr;
+          }
+
+          .contact-links {
+            justify-content: flex-start;
+          }
+        }
+
+        @media (max-width: 680px) {
+          .site-header {
+            position: static;
+          }
+
+          .nav {
+            align-items: flex-start;
+            flex-direction: column;
+            padding: 15px 0;
+          }
+
+          .nav-links {
+            justify-content: flex-start;
+            gap: 11px 15px;
+          }
+
+          .hero {
+            padding: 68px 0 60px;
+          }
+
+          section {
+            padding: 60px 0;
+          }
+
+          .grid-2,
+          .grid-3,
+          .workflow {
+            grid-template-columns: 1fr;
+          }
+
+          .button {
+            width: 100%;
+          }
+
+          .result-card {
+            padding: 18px;
+          }
+
+          .result-heading {
+            grid-template-columns: 42px 1fr;
+            gap: 12px;
+          }
+
+          .result-number {
+            width: 42px;
+            height: 42px;
+          }
+
+          .contact-links {
+            width: 100%;
+          }
+
+          .dialog-image-wrap img {
+            min-width: 1200px;
+          }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          html {
+            scroll-behavior: auto;
+          }
+
+          *,
+          *::before,
+          *::after {
+            transition-duration: 0.01ms !important;
+          }
+        }
+      </style>
+    </head>
+
+    <body>
+      <header class="site-header">
+        <div class="container nav">
+          <a class="brand" href="#top">Bayesian Dialysis Risk</a>
+
+          <nav aria-label="Main navigation">
+            <ul class="nav-links">
+              <li><a href="#overview">Overview</a></li>
+              <li><a href="#workflow">Workflow</a></li>
+              <li><a href="#results">Results</a></li>
+              <li><a href="#report">Report</a></li>
+              <li><a href="#reproducibility">Reproducibility</a></li>
+              <li><a href="#limitations">Limitations</a></li>
+            </ul>
+          </nav>
+        </div>
+      </header>
+
+      <main id="top">
+        <section class="hero">
+          <div class="container">
+            <p class="eyebrow">Medical Statistics · Bayesian Modeling</p>
+
+            <h1>Bayesian Dialysis<br>Risk Analysis</h1>
+
+            <p class="hero-lead">
+              透析移行例が少ない不均衡データを対象として、
+              ベイズロジスティック回帰によりリスク因子と予測確率を評価した
+              医療データ解析プロジェクトです。事前分布の感度分析、
+              MCMC収束診断、事後予測チェック、Calibrationまで含む
+              再現可能な解析ワークフローを実装しています。
+            </p>
+
+            <div class="tag-row" aria-label="Project keywords">
+              <span class="tag">Bayesian Logistic Regression</span>
+              <span class="tag">Rare Events</span>
+              <span class="tag">PyMC</span>
+              <span class="tag">Prior Sensitivity</span>
+              <span class="tag">Calibration</span>
+              <span class="tag">Reproducible Analysis</span>
+            </div>
+
+            <div class="actions">
+              <a
+                class="button"
+                href="https://github.com/Makoto-space/bayesian-dialysis-risk"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                View Source Code
+              </a>
+
+              <a class="button button-secondary" href="https://makoto-space.github.io/">
+                Back to Portfolio
+              </a>
+            </div>
+          </div>
+        </section>
+
+        <section id="overview">
+          <div class="container">
+            <div class="section-heading">
+              <p class="eyebrow">Project Overview</p>
+              <h2>ベイズロジスティック回帰による慢性腎疾患（CKD）患者の透析移行リスクの予測</h2>
+              <p>
+                2,304例のうち透析移行は31例（約1.35%）と低イベントであり、
+                通常のロジスティック回帰では不安定な結果となります。このような場合でも、
+                ベイズロジスティック回帰はパラメータが発散しない、オッズ比が安定的に推定できる、
+                不確実性（HDI）が明確に示せるというメリットがあります。              
+              </p>
+            </div>
+
+            <div class="grid grid-3">
+              <article class="card metric">
+                <p class="metric-value">2,304</p>
+                <p class="metric-label">Analytic observations</p>
+                <p class="metric-note">解析対象となった症例数</p>
+              </article>
+
+              <article class="card metric">
+                <p class="metric-value">31</p>
+                <p class="metric-label">Dialysis events</p>
+                <p class="metric-note">イベント率 1.35%</p>
+              </article>
+
+              <article class="card metric">
+                <p class="metric-value">≈ 0.79</p>
+                <p class="metric-label">ROC-AUC</p>
+                <p class="metric-note">識別性能の参考値</p>
+              </article>
+            </div>
+
+            <div class="grid grid-2" style="margin-top: 24px;">
+              <article class="card">
+                <h3>Model specification</h3>
+                <p>
+                  切片にはイベント率を反映した正規事前分布、
+                  標準化した回帰係数にはやや強めの正規事前分布を設定しました。
+                </p>
+                <ul class="overview-list" style="margin-top: 18px;">
+                  <li>
+                    <strong>Intercept prior</strong>
+                    α ~ Normal(-4.3, 1)
+                  </li>
+                  <li>
+                    <strong>Coefficient priors</strong>
+                    β ~ Normal(0, 0.3)
+                  </li>
+                  <li>
+                    <strong>Predictors</strong>
+                    GFR、クレアチニン、高血圧、年齢、糖尿病、BUN、
+                    尿量、CKDステータス
+                  </li>
+                </ul>
+              </article>
+
+              <article class="card">
+                <h3>MCMC sampling and diagnostics</h3>
+                <p>
+                  事前分布を選択する際は、4チェーンを使用し、各チェーンで1,000回のチューニング後に
+                  1,000回の事後サンプリングを実施しました。本解析では、6チェーンを使用し、各チェーンで4,000回のチューニング後に
+                  4,000回の事後サンプリングを実施しました。
+                </p>
+                <ul class="overview-list" style="margin-top: 18px;">
+                  <li>
+                    <strong>Convergence</strong>
+                    R-hat ≤ 1.01
+                  </li>
+                  <li>
+                    <strong>Sampling pathologies</strong>
+                    Divergences: 0
+                  </li>
+                </ul>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <section class="alt" id="findings">
+          <div class="container">
+            <div class="section-heading">
+              <p class="eyebrow">Selected Findings</p>
+              <h2>主要な解析結果</h2>
+            </div>
+
+            <div class="grid grid-3">
+              <article class="card">
+                <h3>GFRの効果</h3>
+                <p>
+                  GFRの回帰係数は約-2.065、対応するオッズ比は約0.127でした。
+                  GFRが1標準偏差だけ増加すると、透析イベントのオッズが約12.7%になるという非常に強い効果でした。
+                </p>
+              </article>
+
+              <article class="card">
+                <h3>その他の説明変数の効果</h3>
+                <p>
+                  その他の説明変数の係数の95%最高密度区間は0をまたいでおり、
+                  これらの変数の独立した効果について明確な証拠は得られませんでした。
+                </p>
+              </article>
+
+              <article class="card">
+                <h3>事後予測チェック(PPC)</h3>
+                <p>
+                  事後予測チェック(PPC)のヒストグラムの透析イベント数は25～45を中心に滑らかに分布しており、
+                  実際の透析数である31はこの分布の中心付近に位置していました。本モデルは透析イベント数を正確に再現できており、妥当性が高いと考えられました。
+                  
+                </p>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <section id="workflow">
+          <div class="container">
+            <div class="section-heading">
+              <p class="eyebrow">Analysis Workflow</p>
+              <h2>解析の流れ</h2>
+            </div>
+
+            <ol class="workflow">
+              <li>
+                <span class="workflow-number">01</span>
+                <strong>Data preparation</strong>
+                <span>説明変数の確認、標準化</span>
+              </li>
+
+              <li>
+                <span class="workflow-number">02</span>
+                <strong>Prior design</strong>
+                <span>6種類の事前分布を設定</span>
+              </li>
+
+              <li>
+                <span class="workflow-number">03</span>
+                <strong>Sensitivity analysis</strong>
+                <span>6種類の事前分布で事前予測チェックおよび事前感度分析の結果を比較</span>
+              </li>
+
+              <li>
+                <span class="workflow-number">04</span>
+                <strong>MCMC diagnostics</strong>
+                <span>収束指標のR-hat、ESS、Divergences、Traceを確認</span>
+              </li>
+
+              <li>
+                <span class="workflow-number">05</span>
+                <strong>Predictive evaluation</strong>
+                <span>事後予測チェック(PPC)、ROC、Calibration、Decision Curve Analysis(DCA)を評価</span>
+              </li>
+            </ol>
+          </div>
+        </section>
+
+        <section class="alt" id="results">
+          <div class="container">
+            <div class="section-heading">
+              <p class="eyebrow">Visual Results</p>
+              <h2>解析結果</h2>
+              <p>
+                各画像をクリックすると拡大表示できます。
+                図の原本はGitHubリポジトリ内の解析出力を参照しています。
+              </p>
+            </div>
+
+            <div class="results-grid">
+              <article class="result-card">
+  <div class="result-heading">
+    <span class="result-number">01</span>
+    <div>
+      <p class="result-kicker">Analysis Result</p>
+      <h3>Prior Predictive Check</h3>
+      <p class="result-subtitle">選択した事前分布が生成する透析移行確率の確認</p>
+    </div>
+  </div>
+
+  <button
+    class="figure-button"
+    type="button"
+    data-full-image="https://raw.githubusercontent.com/Makoto-space/bayesian-dialysis-risk/main/results/prior_sensitivity_analysis/figures/normal_beta0.3_a1.0_prior_predictive.png"
+    data-full-alt="Prior predictive check for the selected Bayesian logistic regression prior"
+    aria-label="Prior Predictive Checkの画像を拡大表示"
+  >
+    <img
+      src="https://raw.githubusercontent.com/Makoto-space/bayesian-dialysis-risk/main/results/prior_sensitivity_analysis/figures/normal_beta0.3_a1.0_prior_predictive.png"
+      alt="Prior predictive check for the selected Bayesian logistic regression prior"
+      loading="lazy"
+      decoding="async"
+    >
+    <span class="zoom-label">Click to enlarge</span>
+  </button>
+
+  <p class="result-description">本解析で採用した事前分布から予測値を生成し、観測前に想定される透析移行確率の範囲を確認した図です。極端すぎる予測を大量に生成しないかをモデル推定前に点検します。</p>
+
+  <a
+    class="source-link"
+    href="https://github.com/Makoto-space/bayesian-dialysis-risk/blob/main/results/prior_sensitivity_analysis/figures/normal_beta0.3_a1.0_prior_predictive.png"
+    target="_blank"
+    rel="noopener noreferrer"
+  >
+    View original figure on GitHub →
+  </a>
+</article>
+
+<article class="result-card">
+  <div class="result-heading">
+    <span class="result-number">02</span>
+    <div>
+      <p class="result-kicker">Analysis Result</p>
+      <h3>Prior Sensitivity Analysis</h3>
+      <p class="result-subtitle">事前分布を変更した場合のオッズ比と95% HDI</p>
+    </div>
+  </div>
+
+  <button
+    class="figure-button"
+    type="button"
+    data-full-image="https://raw.githubusercontent.com/Makoto-space/bayesian-dialysis-risk/main/results/prior_sensitivity_analysis/figures/prior_sensitivity_OR_mean_hdi.png"
+    data-full-alt="Prior sensitivity analysis comparing posterior mean odds ratios and 95 percent HDIs across prior specifications"
+    aria-label="Prior Sensitivity Analysisの画像を拡大表示"
+  >
+    <img
+      src="https://raw.githubusercontent.com/Makoto-space/bayesian-dialysis-risk/main/results/prior_sensitivity_analysis/figures/prior_sensitivity_OR_mean_hdi.png"
+      alt="Prior sensitivity analysis comparing posterior mean odds ratios and 95 percent HDIs across prior specifications"
+      loading="lazy"
+      decoding="async"
+    >
+    <span class="zoom-label">Click to enlarge</span>
+  </button>
+
+  <p class="result-description">複数の事前分布設定について、各説明変数の事後平均オッズ比と95% highest density interval（HDI）を比較した図です。主要な推定結果が事前分布の選択に過度に依存していないかを確認します。</p>
+
+  <a
+    class="source-link"
+    href="https://github.com/Makoto-space/bayesian-dialysis-risk/blob/main/results/prior_sensitivity_analysis/figures/prior_sensitivity_OR_mean_hdi.png"
+    target="_blank"
+    rel="noopener noreferrer"
+  >
+    View original figure on GitHub →
+  </a>
+</article>
+
+<article class="result-card">
+  <div class="result-heading">
+    <span class="result-number">03</span>
+    <div>
+      <p class="result-kicker">Analysis Result</p>
+      <h3>MCMC Trace Diagnostics</h3>
+      <p class="result-subtitle">事後分布とサンプリング系列の収束診断</p>
+    </div>
+  </div>
+
+  <button
+    class="figure-button"
+    type="button"
+    data-full-image="https://raw.githubusercontent.com/Makoto-space/bayesian-dialysis-risk/main/results/main_analysis/figures/trace_normal_beta0.3_a1.0.png"
+    data-full-alt="MCMC trace plots and posterior distributions for the Bayesian dialysis-risk model"
+    aria-label="MCMC Trace Diagnosticsの画像を拡大表示"
+  >
+    <img
+      src="https://raw.githubusercontent.com/Makoto-space/bayesian-dialysis-risk/main/results/main_analysis/figures/trace_normal_beta0.3_a1.0.png"
+      alt="MCMC trace plots and posterior distributions for the Bayesian dialysis-risk model"
+      loading="lazy"
+      decoding="async"
+    >
+    <span class="zoom-label">Click to enlarge</span>
+  </button>
+
+  <p class="result-description">各パラメータの事後分布とMCMCチェーンの推移を示します。チェーン間の混合、定常性、サンプリング上の異常がないかを視覚的に確認するための診断図です。</p>
+
+  <a
+    class="source-link"
+    href="https://github.com/Makoto-space/bayesian-dialysis-risk/blob/main/results/main_analysis/figures/trace_normal_beta0.3_a1.0.png"
+    target="_blank"
+    rel="noopener noreferrer"
+  >
+    View original figure on GitHub →
+  </a>
+</article>
+
+<article class="result-card">
+  <div class="result-heading">
+    <span class="result-number">04</span>
+    <div>
+      <p class="result-kicker">Analysis Result</p>
+      <h3>Posterior Predictive Check</h3>
+      <p class="result-subtitle">観測データと事後予測分布の整合性</p>
+    </div>
+  </div>
+
+  <button
+    class="figure-button"
+    type="button"
+    data-full-image="https://raw.githubusercontent.com/Makoto-space/bayesian-dialysis-risk/main/results/main_analysis/figures/normal_beta0.3_a1.0_ppc.png"
+    data-full-alt="Posterior predictive check comparing observed and replicated outcomes"
+    aria-label="Posterior Predictive Checkの画像を拡大表示"
+  >
+    <img
+      src="https://raw.githubusercontent.com/Makoto-space/bayesian-dialysis-risk/main/results/main_analysis/figures/normal_beta0.3_a1.0_ppc.png"
+      alt="Posterior predictive check comparing observed and replicated outcomes"
+      loading="lazy"
+      decoding="async"
+    >
+    <span class="zoom-label">Click to enlarge</span>
+  </button>
+
+  <p class="result-description">推定後のモデルから生成したデータと観測データを比較し、モデルが目的変数の分布をどの程度再現できているかを確認します。モデル適合性を評価するための重要なベイズ診断です。</p>
+
+  <a
+    class="source-link"
+    href="https://github.com/Makoto-space/bayesian-dialysis-risk/blob/main/results/main_analysis/figures/normal_beta0.3_a1.0_ppc.png"
+    target="_blank"
+    rel="noopener noreferrer"
+  >
+    View original figure on GitHub →
+  </a>
+</article>
+
+<article class="result-card">
+  <div class="result-heading">
+    <span class="result-number">05</span>
+    <div>
+      <p class="result-kicker">Analysis Result</p>
+      <h3>Calibration Assessment</h3>
+      <p class="result-subtitle">予測確率と観測された透析移行率の比較</p>
+    </div>
+  </div>
+
+  <button
+    class="figure-button"
+    type="button"
+    data-full-image="https://raw.githubusercontent.com/Makoto-space/bayesian-dialysis-risk/main/results/main_analysis/figures/normal_beta0.3_a1.0_calibration.png"
+    data-full-alt="Calibration plot for the Bayesian dialysis-risk model"
+    aria-label="Calibration Assessmentの画像を拡大表示"
+  >
+    <img
+      src="https://raw.githubusercontent.com/Makoto-space/bayesian-dialysis-risk/main/results/main_analysis/figures/normal_beta0.3_a1.0_calibration.png"
+      alt="Calibration plot for the Bayesian dialysis-risk model"
+      loading="lazy"
+      decoding="async"
+    >
+    <span class="zoom-label">Click to enlarge</span>
+  </button>
+
+  <p class="result-description">予測確率と実際のイベント発生率の一致度を確認した図です。識別性能だけでなく、予測確率をリスクとして解釈できるかを評価するためにCalibrationを検討しています。</p>
+
+  <a
+    class="source-link"
+    href="https://github.com/Makoto-space/bayesian-dialysis-risk/blob/main/results/main_analysis/figures/normal_beta0.3_a1.0_calibration.png"
+    target="_blank"
+    rel="noopener noreferrer"
+  >
+    View original figure on GitHub →
+  </a>
+</article>
+
+            </div>
+          </div>
+        </section>
+
+
+        <section id="report">
+          <div class="container">
+            <div class="section-heading">
+              <p class="eyebrow">Japanese Report</p>
+              <h2>日本語レポート</h2>
+              <p>
+                解析の背景、方法、事前分布の選定、主要な推定結果、
+                モデル診断、予測性能および限界を日本語でまとめたレポートです。
+              </p>
+            </div>
+
+            <article class="report-panel">
+              <div>
+                <h3>CKD Bayesian Analysis Report</h3>
+                <p>
+                  Webブラウザで読めるMarkdown版と、
+                  保存・印刷に適したPDF版を公開しています。
+                  詳細な解析内容を確認する場合は、以下のリンクをご利用ください。
+                </p>
+
+                <div class="report-meta" aria-label="Report formats">
+                  <span>Japanese</span>
+                  <span>Markdown</span>
+                  <span>PDF</span>
+                  <span>Technical Report</span>
+                </div>
+              </div>
+
+              <div class="report-actions">
+                <a
+                  class="button"
+                  href="https://github.com/Makoto-space/bayesian-dialysis-risk/blob/main/reports/ckd-bayesian-analysis-report.ja.md"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  日本語レポートを読む
+                </a>
+
+                <a
+                  class="button button-secondary"
+                  href="https://github.com/Makoto-space/bayesian-dialysis-risk/blob/main/reports/ckd-bayesian-analysis-report.ja.pdf?raw=1"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  日本語PDFを開く
+                </a>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section id="reproducibility">
+          <div class="container">
+            <div class="section-heading">
+              <p class="eyebrow">Reproducibility</p>
+              <h2>再現性とコード品質</h2>
+              <p>
+                Notebookだけに処理を閉じ込めず、設定、モデル構築、事前感度分析、
+                評価、図表出力を再利用可能な構成へ整理しています。
+              </p>
+            </div>
+
+            <div class="grid grid-2">
+              <article class="card">
+                <h3>Reproducible project structure</h3>
+                <ul class="overview-list" style="margin-top: 18px;">
+                  <li>Pythonパッケージとして整理した解析関数</li>
+                  <li>事前感度分析と本解析の出力分離</li>
+                  <li>NetCDF形式によるMCMCトレース保存</li>
+                  <li>グラフ・表の体系的な保存</li>
+                  <li>pytest、Black、Flake8、GitHub Actionsによる品質管理</li>
+                </ul>
+              </article>
+
+              <article class="card">
+                <h3>Technical stack</h3>
+                <ul class="tech-list" style="margin-top: 18px;">
+                  <li>Python</li>
+                  <li>PyMC</li>
+                  <li>NumPyro</li>
+                  <li>JAX</li>
+                  <li>ArviZ</li>
+                  <li>NumPy</li>
+                  <li>pandas</li>
+                  <li>scikit-learn</li>
+                  <li>Matplotlib</li>
+                  <li>Jupyter</li>
+                  <li>pytest</li>
+                  <li>GitHub Actions</li>
+                </ul>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <section class="alt" id="limitations">
+          <div class="container">
+            <div class="section-heading">
+              <p class="eyebrow">Limitations and Responsible Use</p>
+              <h2>限界と利用上の注意</h2>
+            </div>
+
+            <div class="notice">
+              <h3>Research and portfolio use only</h3>
+              <p>
+                本プロジェクトは、公開データを用いた統計解析・教育・
+                ポートフォリオ目的のケーススタディです。
+                実際の診断、治療方針、透析導入判断、個別患者のリスク判定、
+                医療機器としての利用を目的としていません。
+              </p>
+              <p>
+                イベント数が31例と少なく、外部検証も行われていないため、
+                結果の一般化には制約があります。臨床応用には、
+                対象集団に即した前向き検証、外部検証、臨床的妥当性の評価が必要です。
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section id="links">
+          <div class="container">
+            <div class="contact-panel">
+              <div>
+                <p class="eyebrow" style="color: #8fe3da;">Source and Portfolio</p>
+                <h2>コードと関連プロジェクト</h2>
+                <p>
+                  実装、Notebook、解析結果、再現手順はGitHubリポジトリで確認できます。
+                </p>
+              </div>
+
+              <div class="contact-links">
+                <a
+                  class="button"
+                  href="https://github.com/Makoto-space/bayesian-dialysis-risk"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  GitHub Repository
+                </a>
+
+                <a class="button button-secondary" href="https://makoto-space.github.io/">
+                  Main Portfolio
+                </a>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer>
+        <div class="container">
+          <p>© 2026 Makoto Komori. Bayesian Dialysis Risk Analysis.</p>
+        </div>
+      </footer>
+
+      <dialog id="figure-dialog" aria-label="Expanded analysis figure">
+        <div class="dialog-shell">
+          <div class="dialog-toolbar">
+            <span>拡大画像は横方向へスクロールできます</span>
+            <button
+              class="dialog-close"
+              type="button"
+              aria-label="拡大表示を閉じる"
+            >
+              ×
+            </button>
+          </div>
+
+          <div class="dialog-image-wrap">
+            <img id="dialog-image" src="" alt="">
+          </div>
+        </div>
+      </dialog>
+
+      <script>
+        const dialog = document.getElementById("figure-dialog");
+        const dialogImage = document.getElementById("dialog-image");
+        const closeButton = document.querySelector(".dialog-close");
+        const figureButtons = document.querySelectorAll(".figure-button");
+
+        figureButtons.forEach((button) => {
+          button.addEventListener("click", () => {
+            dialogImage.src = button.dataset.fullImage;
+            dialogImage.alt = button.dataset.fullAlt;
+            dialog.showModal();
+            document.body.classList.add("dialog-open");
+          });
+        });
+
+        function closeDialog() {
+          dialog.close();
+          dialogImage.src = "";
+          document.body.classList.remove("dialog-open");
+        }
+
+        closeButton.addEventListener("click", closeDialog);
+
+        dialog.addEventListener("click", (event) => {
+          if (event.target === dialog) {
+            closeDialog();
+          }
+        });
+
+        dialog.addEventListener("close", () => {
+          document.body.classList.remove("dialog-open");
+        });
+      </script>
+    </body>
+    </html>
