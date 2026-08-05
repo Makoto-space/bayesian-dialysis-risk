@@ -378,11 +378,3 @@ Copyright (c) 2026 Makoto Komori. All rights reserved.
 This repository is provided solely for portfolio and demonstration purposes.
 
 Commercial use, redistribution, or incorporation of this repository's contents into proprietary or commercial products is prohibited without prior written permission.
-
-## 👤 Author (Freelance Data Scientist)
-
-**Makoto Komori**
-
-I am a freelance data scientist specializing in medical data analysis, Bayesian statistics, and predictive modeling. I develop analytical workflows for low-event and imbalanced medical datasets.
-
-For inquiries, please contact me through my GitHub profile.
