@@ -10,6 +10,7 @@ the test statistic
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any, Dict, List, Optional, Tuple
 
 import arviz as az
@@ -19,6 +20,7 @@ import pandas as pd
 import pymc as pm
 import scipy.special as sp
 
+from .preprocess import standardize_train_test
 from .utils import format_repo_path
 
 # ---------------------------------------------------------------------------
@@ -342,11 +344,9 @@ def plot_roc_pr_curves(
             f"ROC (AUC = {roc_auc:.3f}, 95% HDI [{roc_hdi[0]:.3f}, {roc_hdi[1]:.3f}])"
         )
 
-    pr_label = f"PR (AUC = {pr_auc:.3f})"
+    pr_label = f"PR (AP = {pr_auc:.3f})"
     if pr_hdi is not None:
-        pr_label = (
-            f"PR (AUC = {pr_auc:.3f}, 95% HDI [{pr_hdi[0]:.3f}, {pr_hdi[1]:.3f}])"
-        )
+        pr_label = f"PR (AP = {pr_auc:.3f}, 95% HDI [{pr_hdi[0]:.3f}, {pr_hdi[1]:.3f}])"
 
     fig, axes = plt.subplots(1, 2, figsize=figsize)
 
@@ -361,7 +361,7 @@ def plot_roc_pr_curves(
     axes[0].set_ylim(-0.02, 1.02)
 
     baseline = float(np.mean(y)) if y.size else 0.0
-    axes[1].plot(recall, precision, linewidth=2, label=pr_label)
+    axes[1].step(recall, precision, where="post", linewidth=2, label=pr_label)
     axes[1].axhline(
         y=baseline, linestyle="--", linewidth=1, label=f"Baseline ({baseline:.3f})"
     )
@@ -917,6 +917,7 @@ def run_calibration_stratified_kfold_cv(
     y: np.ndarray,
     cfg: Dict[str, Any],
     *,
+    standardize_indices: Sequence[int] = (),
     n_splits: int = 5,
     n_bins: int = 10,
     n_draws: int = 500,
@@ -966,6 +967,9 @@ def run_calibration_stratified_kfold_cv(
     for fold_idx, (train_idx, test_idx) in enumerate(skf.split(X, y)):
         X_train, X_test = X[train_idx], X[test_idx]
         y_train, y_test = y[train_idx], y[test_idx]
+        X_train, X_test = standardize_train_test(
+            X_train, X_test, standardize_indices=standardize_indices
+        )
 
         model, idata = fit_logit_model(
             X_train,
@@ -1205,6 +1209,7 @@ def run_roc_pr_stratified_kfold_cv(
     y: np.ndarray,
     cfg: Dict[str, Any],
     *,
+    standardize_indices: Sequence[int] = (),
     n_splits: int = 5,
     n_draws_for_auc: int = 2000,
     draws: int = 500,
@@ -1212,61 +1217,50 @@ def run_roc_pr_stratified_kfold_cv(
     chains: int = 4,
     random_seed: int = 42,
     hdi_prob: float = 0.95,
-) -> Tuple[
-    np.ndarray,
-    np.ndarray,
-    np.ndarray,
-    np.ndarray,
-    np.ndarray,
-    np.ndarray,
-    float,
-    float,
-    float,
-    float,
-]:
+    return_oof: bool = False,
+) -> tuple:
+    """Compute ROC/AP and curves from pooled posterior-mean OOF probabilities.
+
+    Pass unstandardized X and continuous column indices for fold-local scaling.
+    With empty indices, X is used as supplied (no scaling).
+
+    The 12-item return layout is retained. Items 7 and 10 (one-based) now
+    contain pooled OOF ROC-AUC and average precision, not fold-draw means.
+    Items 1/2 contain pooled within-fold draw-wise ROC-AUC/AP values; items
+    8/9 and 11/12 summarize these distributions (HDI). These are descriptive
+    fold/draw summaries, NOT intervals for the OOF metrics or generalization.
+    If return_oof=True, append p_oof in original input-row order as item 13.
     """
-    Stratified k-fold CV posterior for ROC-AUC and PR-AUC.
-
-    On each fold, run MCMC on the training set and obtain ``n_draws_for_auc``
-    total draws (via draws × chains).
-    For each draw, compute test predicted probabilities and ROC-AUC / PR-AUC.
-    Pool AUCs across all folds to form the posterior.
-
-    Returns
-    -------
-    roc_aucs, pr_aucs, fpr_mean, tpr_mean, precision_mean, recall_mean,
-    roc_mean, roc_hdi_lo, roc_hdi_hi, pr_mean, pr_hdi_lo, pr_hdi_hi
-
-    ``fpr_mean``, ``tpr_mean``, etc. are representative curves from fold 0
-    using the posterior-mean prediction.
-    """
-    from sklearn.metrics import (
-        average_precision_score,
-        precision_recall_curve,
-        roc_auc_score,
-        roc_curve,
-    )
+    from sklearn.metrics import average_precision_score, roc_auc_score
     from sklearn.model_selection import StratifiedKFold
 
     from .bayesian_model import fit_logit_model
 
     X = np.asarray(X, dtype=float)
-    y = np.asarray(y).astype(int).flatten()
+    raw_y = np.asarray(y).ravel()
+    if not np.all(np.isin(raw_y, [0, 1])):
+        raise ValueError("y must contain only 0/1 labels.")
+    y = raw_y.astype(int)
+    if X.ndim != 2 or len(X) != len(y) or not np.isfinite(X).all():
+        raise ValueError("X must be a finite 2D matrix aligned with y.")
+    if n_splits < 2 or np.bincount(y, minlength=2).min() < n_splits:
+        raise ValueError("Each class must have at least n_splits observations.")
+    if n_draws_for_auc < 1 or not 0 < hdi_prob < 1:
+        raise ValueError("Invalid n_draws_for_auc or hdi_prob.")
 
     skf = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=random_seed)
-    roc_aucs_list: List[np.ndarray] = []
-    pr_aucs_list: List[np.ndarray] = []
-    fpr_folds: List[np.ndarray] = []
-    tpr_folds: List[np.ndarray] = []
-    precision_folds: List[np.ndarray] = []
-    recall_folds: List[np.ndarray] = []
+    rng = np.random.default_rng(random_seed)
+    p_oof = np.full(len(y), np.nan)
+    seen = np.zeros(len(y), dtype=int)
+    roc_aucs_list = []
+    pr_aucs_list = []
 
     for fold_idx, (train_idx, test_idx) in enumerate(skf.split(X, y)):
-        X_train, X_test = X[train_idx], X[test_idx]
+        X_train, X_test = standardize_train_test(
+            X[train_idx], X[test_idx], standardize_indices=standardize_indices
+        )
         y_train, y_test = y[train_idx], y[test_idx]
-
-        # MCMC (tune draws × chains toward n_draws_for_auc total posterior draws)
-        model, idata = fit_logit_model(
+        _, idata = fit_logit_model(
             X_train,
             y_train,
             cfg,
@@ -1276,84 +1270,61 @@ def run_roc_pr_stratified_kfold_cv(
             target_accept=0.9,
             random_seed=random_seed + fold_idx,
         )
+        # All posterior draws contribute to the OOF point prediction.
+        p_test, p_mean_test = posterior_predict_proba(idata, X_test)
+        p_oof[test_idx] = p_mean_test
+        seen[test_idx] += 1
 
-        # Flatten posterior: (chain, draw, ...) -> (S, ...)
-        alpha = idata.posterior["alpha"].values.reshape(-1, 1)
-        beta = idata.posterior["beta"].values.reshape(-1, X.shape[1])
-        n_samples = alpha.shape[0]
+        # Optional subsampling affects only the descriptive draw-wise summaries.
+        n_samples = p_test.shape[0]
+        indices = (
+            rng.choice(n_samples, size=n_draws_for_auc, replace=False)
+            if n_samples > n_draws_for_auc
+            else np.arange(n_samples)
+        )
+        roc_aucs_list.append(
+            np.array([roc_auc_score(y_test, p_test[s]) for s in indices])
+        )
+        pr_aucs_list.append(
+            np.array([average_precision_score(y_test, p_test[s]) for s in indices])
+        )
 
-        # Subsample without replacement when there are more than n_draws_for_auc draws
-        if n_samples > n_draws_for_auc:
-            idx = np.random.default_rng(random_seed).choice(
-                n_samples, size=n_draws_for_auc, replace=False
-            )
-            alpha = alpha[idx]
-            beta = beta[idx]
-            n_samples = n_draws_for_auc
-        else:
-            n_samples = alpha.shape[0]
+    if not np.all(seen == 1) or not np.isfinite(p_oof).all():
+        raise RuntimeError("Each observation must receive exactly one OOF prediction.")
 
-        # Per-draw test predictions -> ROC/PR-AUC
-        logit_p_test = alpha + np.dot(beta, X_test.T)  # (S, n_test)
-        p_test = sp.expit(logit_p_test)
-
-        roc_aucs_fold = np.zeros(n_samples)
-        pr_aucs_fold = np.zeros(n_samples)
-        for s in range(n_samples):
-            roc_aucs_fold[s] = roc_auc_score(y_test, p_test[s, :])
-            pr_aucs_fold[s] = average_precision_score(y_test, p_test[s, :])
-
-        roc_aucs_list.append(roc_aucs_fold)
-        pr_aucs_list.append(pr_aucs_fold)
-
-        # Representative curves from posterior-mean prediction on the test fold
-        p_mean_test = p_test.mean(axis=0)
-        fpr, tpr, _ = roc_curve(y_test, p_mean_test)
-        precision, recall, _ = precision_recall_curve(y_test, p_mean_test)
-        fpr_folds.append(fpr)
-        tpr_folds.append(tpr)
-        precision_folds.append(precision)
-        recall_folds.append(recall)
-
-    # Pool: concatenate AUCs from all folds
+    # Both curves and displayed point estimates come from the same predictions.
+    roc_auc, ap, fpr, tpr, precision, recall = compute_roc_pr_auc(y, p_oof)
     roc_aucs_all = np.concatenate(roc_aucs_list)
     pr_aucs_all = np.concatenate(pr_aucs_list)
 
-    roc_mean = float(np.mean(roc_aucs_all))
-    pr_mean = float(np.mean(pr_aucs_all))
-    roc_hdi = az.hdi(roc_aucs_all, hdi_prob=hdi_prob)
-    pr_hdi = az.hdi(pr_aucs_all, hdi_prob=hdi_prob)
-    if hasattr(roc_hdi, "values"):
-        roc_hdi = roc_hdi.values
-    if hasattr(pr_hdi, "values"):
-        pr_hdi = pr_hdi.values
-    roc_hdi_lo, roc_hdi_hi = float(np.atleast_1d(roc_hdi).flatten()[0]), float(
-        np.atleast_1d(roc_hdi).flatten()[-1]
-    )
-    pr_hdi_lo, pr_hdi_hi = float(np.atleast_1d(pr_hdi).flatten()[0]), float(
-        np.atleast_1d(pr_hdi).flatten()[-1]
-    )
+    def descriptive_hdi(values: np.ndarray) -> tuple[float, float]:
+        # Support ArviZ 0.x (hdi_prob) and 1.x (prob).
+        try:
+            interval = az.hdi(values, hdi_prob=hdi_prob)
+        except TypeError as exc:
+            if "hdi_prob" not in str(exc):
+                raise
+            interval = az.hdi(values, prob=hdi_prob)
+        lo, hi = np.asarray(interval).ravel()
+        return float(lo), float(hi)
 
-    # Representative curves: use fpr, tpr, precision, recall from fold 0
-    fpr_mean = fpr_folds[0]
-    tpr_mean = tpr_folds[0]
-    precision_mean = precision_folds[0]
-    recall_mean = recall_folds[0]
-
-    return (
+    roc_lo, roc_hi = descriptive_hdi(roc_aucs_all)
+    pr_lo, pr_hi = descriptive_hdi(pr_aucs_all)
+    result = (
         roc_aucs_all,
         pr_aucs_all,
-        fpr_mean,
-        tpr_mean,
-        precision_mean,
-        recall_mean,
-        roc_mean,
-        roc_hdi_lo,
-        roc_hdi_hi,
-        pr_mean,
-        pr_hdi_lo,
-        pr_hdi_hi,
+        fpr,
+        tpr,
+        precision,
+        recall,
+        roc_auc,
+        float(roc_lo),
+        float(roc_hi),
+        ap,
+        float(pr_lo),
+        float(pr_hi),
     )
+    return (*result, p_oof) if return_oof else result
 
 
 def run_dca_stratified_kfold_cv(
@@ -1361,6 +1332,7 @@ def run_dca_stratified_kfold_cv(
     y: np.ndarray,
     cfg: Dict[str, Any],
     *,
+    standardize_indices: Sequence[int] = (),
     n_splits: int = 5,
     draws: int = 500,
     tune: int = 500,
@@ -1404,6 +1376,9 @@ def run_dca_stratified_kfold_cv(
     for fold_idx, (train_idx, test_idx) in enumerate(skf.split(X, y)):
         X_train, X_test = X[train_idx], X[test_idx]
         y_train, y_test = y[train_idx], y[test_idx]
+        X_train, X_test = standardize_train_test(
+            X_train, X_test, standardize_indices=standardize_indices
+        )
 
         # Fit on train
         model, idata = fit_logit_model(
@@ -1460,7 +1435,7 @@ def run_posterior_predictive_evaluation(
     2. Calibration plot.
     3. Decision curve analysis (clinical decision thresholding).
     4. ROC-AUC / PR-AUC and ROC/PR curves.
-    5. Stratified k-fold CV for ROC/PR-AUC with 95% HDI.
+    5. Pooled OOF ROC-AUC/AP with separate descriptive fold/draw HDIs.
 
     Saves figures under ``figs_dir`` and tables under ``tables_dir``.
 
@@ -1489,6 +1464,15 @@ def run_posterior_predictive_evaluation(
     os.makedirs(tables_dir, exist_ok=True)
 
     y = np.asarray(prep.y).astype(int)
+    # df_raw must be in the same observation order as prep.X and prep.y.
+    X_raw = df_raw.loc[:, prep.feature_names].to_numpy(dtype=float)
+    if X_raw.shape != prep.X.shape or len(y) != len(X_raw):
+        raise ValueError("df_raw and prep must have the same rows and features.")
+    standardize_indices = [
+        prep.feature_names.index(col)
+        for col in prep.numeric_cols
+        if col in prep.feature_names
+    ]
 
     # GFR from raw data (row order must match ``prep``)
     if "GFR" not in df_raw.columns:
@@ -1538,9 +1522,10 @@ def run_posterior_predictive_evaluation(
                 slopes_cv,
                 intercepts_cv,
             ) = run_calibration_stratified_kfold_cv(
-                prep.X,
+                X_raw,
                 prep.y,
                 cfg,
+                standardize_indices=standardize_indices,
                 n_splits=5,
                 n_bins=10,
                 n_draws=500,
@@ -1586,9 +1571,10 @@ def run_posterior_predictive_evaluation(
         if cfg is not None:
             print(f"  [CV DCA] {name} (5-fold, 500 draws/fold)...")
             y_cv, p_cv = run_dca_stratified_kfold_cv(
-                prep.X,
+                X_raw,
                 prep.y,
                 cfg,
+                standardize_indices=standardize_indices,
                 n_splits=5,
                 draws=500,
                 tune=500,
@@ -1636,7 +1622,7 @@ def run_posterior_predictive_evaluation(
         )
         plt.close(fig3)
 
-        # (5) Stratified k-fold CV for ROC/PR-AUC (posterior + 95% HDI)
+        # (5) Pooled OOF ROC-AUC/AP and separate fold/draw summaries
         row = {"config": name, "ROC_AUC": roc_auc, "PR_AUC": pr_auc}
         if run_cv_roc_pr:
             cfg = next((c for c in configs if c["name"] == name), None)
@@ -1655,10 +1641,12 @@ def run_posterior_predictive_evaluation(
                     pr_mean_cv,
                     pr_lo,
                     pr_hi,
+                    p_oof,
                 ) = run_roc_pr_stratified_kfold_cv(
-                    prep.X,
+                    X_raw,
                     prep.y,
                     cfg,
+                    standardize_indices=standardize_indices,
                     n_splits=5,
                     n_draws_for_auc=2000,
                     draws=500,
@@ -1666,16 +1654,13 @@ def run_posterior_predictive_evaluation(
                     chains=4,
                     random_seed=42,
                     hdi_prob=0.95,
+                    return_oof=True,
                 )
-                fig4 = plot_roc_pr_curves_with_hdi(
+                fig4 = plot_roc_pr_curves(
                     y,
-                    p_mean,
+                    p_oof,
                     roc_auc=roc_mean_cv,
-                    roc_hdi_lo=roc_lo,
-                    roc_hdi_hi=roc_hi,
                     pr_auc=pr_mean_cv,
-                    pr_hdi_lo=pr_lo,
-                    pr_hdi_hi=pr_hi,
                     fpr=fpr_cv,
                     tpr=tpr_cv,
                     precision=prec_cv,
@@ -1689,11 +1674,11 @@ def run_posterior_predictive_evaluation(
                 )
                 plt.close(fig4)
                 row["ROC_AUC_CV"] = roc_mean_cv
-                row["ROC_AUC_CV_HDI_lo"] = roc_lo
-                row["ROC_AUC_CV_HDI_hi"] = roc_hi
-                row["PR_AUC_CV"] = pr_mean_cv
-                row["PR_AUC_CV_HDI_lo"] = pr_lo
-                row["PR_AUC_CV_HDI_hi"] = pr_hi
+                row["ROC_AUC_FOLD_DRAW_HDI_lo"] = roc_lo
+                row["ROC_AUC_FOLD_DRAW_HDI_hi"] = roc_hi
+                row["AP_CV"] = pr_mean_cv
+                row["AP_FOLD_DRAW_HDI_lo"] = pr_lo
+                row["AP_FOLD_DRAW_HDI_hi"] = pr_hi
         auc_rows.append(row)
 
     if auc_rows:

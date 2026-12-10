@@ -339,6 +339,39 @@ def standardize_numeric(
     return df_out, scaler, standardized_cols
 
 
+def standardize_train_test(
+    X_train: np.ndarray,
+    X_test: np.ndarray,
+    *,
+    standardize_indices: Sequence[int],
+) -> tuple[np.ndarray, np.ndarray]:
+    """Scale selected columns using only training-fold statistics.
+
+    Return float copies; unselected columns (e.g. binary features) are unchanged.
+    An empty index sequence skips scaling.
+    """
+    train = np.array(X_train, dtype=float, copy=True)
+    test = np.array(X_test, dtype=float, copy=True)
+    if train.ndim != 2 or test.ndim != 2 or train.shape[1] != test.shape[1]:
+        raise ValueError("Train and test must be 2D with the same column count.")
+    indices = list(standardize_indices)
+    if any(
+        not isinstance(i, (int, np.integer)) or isinstance(i, (bool, np.bool_))
+        for i in indices
+    ):
+        raise ValueError("Standardization indices must be integers.")
+    if len(set(indices)) != len(indices) or any(
+        i < 0 or i >= train.shape[1] for i in indices
+    ):
+        raise ValueError("Standardization indices must be unique and in range.")
+    if not indices:
+        return train, test
+    scaler = StandardScaler()
+    train[:, indices] = scaler.fit_transform(train[:, indices])
+    test[:, indices] = scaler.transform(test[:, indices])
+    return train, test
+
+
 def get_target_group(
     df: pd.DataFrame,
     target_col: str,
